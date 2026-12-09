@@ -1,6 +1,8 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "./App.css";
+
+const API_URL = "http://localhost:5000/students";
 
 function App() {
   const [students, setStudents] = useState([]);
@@ -11,30 +13,53 @@ function App() {
   const [search, setSearch] = useState("");
   const [editId, setEditId] = useState(null);
 
-  function handleSubmit(e) {
+  // Load students from MySQL through backend
+  useEffect(() => {
+    fetch(API_URL)
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to load students");
+        return res.json();
+      })
+      .then((data) => setStudents(data))
+      .catch((err) => console.error(err));
+  }, []);
+
+  async function handleSubmit(e) {
     e.preventDefault();
 
-    const student = {
-      id: editId || Date.now(),
-      name,
-      email,
-      department,
-      phone
-    };
+    const student = { name, email, department, phone };
 
-    if (editId) {
-      setStudents(students.map((s) =>
-        s.id === editId ? student : s
-      ));
-      setEditId(null);
-    } else {
-      setStudents([...students, student]);
+    try {
+      const response = await fetch(
+        editId ? `${API_URL}/${editId}` : API_URL,
+        {
+          method: editId ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(student),
+        }
+      );
+
+      if (!response.ok) throw new Error("Save failed");
+
+      const data = await response.json();
+
+      if (editId) {
+        setStudents(students.map((s) =>
+          s.id === editId ? { ...student, id: editId } : s
+        ));
+        setEditId(null);
+      } else {
+        setStudents([...students, { ...student, id: data.id }]);
+      }
+
+      setName("");
+      setEmail("");
+      setDepartment("");
+      setPhone("");
+    } catch (error) {
+      console.error(error);
+      alert("Unable to save student. Check backend server.");
     }
-
-    setName("");
-    setEmail("");
-    setDepartment("");
-    setPhone("");
   }
 
   function handleEdit(student) {
@@ -45,14 +70,25 @@ function App() {
     setEditId(student.id);
   }
 
-  function handleDelete(id) {
-    setStudents(students.filter((s) => s.id !== id));
+  async function handleDelete(id) {
+    try {
+      const response = await fetch(`${API_URL}/${id}`, {
+        method: "DELETE",
+      });
+
+      if (!response.ok) throw new Error("Delete failed");
+
+      setStudents(students.filter((s) => s.id !== id));
+    } catch (error) {
+      console.error(error);
+      alert("Unable to delete student.");
+    }
   }
 
   const filteredStudents = students.filter((s) =>
-    s.name.toLowerCase().includes(search.toLowerCase())
-  );
-
+  s.name.toLowerCase().includes(search.toLowerCase()) ||
+  s.department.toLowerCase().includes(search.toLowerCase())
+);
   return (
     <div className="container">
       <h1>Student Management System</h1>
@@ -62,39 +98,18 @@ function App() {
         <h2>{editId ? "Edit Student" : "Student Registration"}</h2>
 
         <form onSubmit={handleSubmit}>
-          <input
-            type="text"
-            placeholder="Student Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-          />
+          <input type="text" placeholder="Student Name"
+            value={name} onChange={(e) => setName(e.target.value)} required />
 
-          <input
-            type="email"
-            placeholder="Email Address"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
+          <input type="email" placeholder="Email Address"
+            value={email} onChange={(e) => setEmail(e.target.value)} required />
 
-          <input
-            type="text"
-            placeholder="Department"
-            value={department}
-            onChange={(e) => setDepartment(e.target.value)}
-            required
-          />
+          <input type="text" placeholder="Department"
+            value={department} onChange={(e) => setDepartment(e.target.value)} required />
 
-          <input
-            type="tel"
-            placeholder="Phone Number"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            required
-            pattern="[0-9]{10}"
-            title="Enter a 10-digit phone number"
-          />
+          <input type="tel" placeholder="Phone Number"
+            value={phone} onChange={(e) => setPhone(e.target.value)}
+            required pattern="[0-9]{10}" title="Enter a 10-digit phone number" />
 
           <button type="submit">
             {editId ? "Update Student" : "Register Student"}
@@ -105,12 +120,8 @@ function App() {
       <div className="form-card">
         <h2>Student Details ({students.length})</h2>
 
-        <input
-          type="text"
-          placeholder="Search students by name..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <input type="text" placeholder="Search students by name..."
+          value={search} onChange={(e) => setSearch(e.target.value)} />
 
         {filteredStudents.length === 0 ? (
           <p>No students found.</p>
