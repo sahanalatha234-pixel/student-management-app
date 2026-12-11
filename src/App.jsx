@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import "./App.css";
 
-const API_URL = "http://localhost:5000/students";
+const API_URL = "https://student-management-app-lup0.onrender.com/students";
 
 function App() {
   const [students, setStudents] = useState([]);
